@@ -1,0 +1,30 @@
+name: Build Windows app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Apply movable-notch changes
+        run: python windows/tools/apply_movable_notch.py
+      - name: Build
+        run: dotnet build windows/src/AZItqan.csproj -c Release -o dist/build -nologo
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force 'dist/AZ Itqan' | Out-Null
+          Copy-Item 'dist/build/*' 'dist/AZ Itqan' -Recurse
+          Get-ChildItem 'dist/AZ Itqan' -Recurse -File | Where-Object { $_.Name -like '*.pdb' -or $_.Name -like '*.xml' } | Remove-Item -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AZ-Itqan-movable-notch
+          path: dist/AZ Itqan
